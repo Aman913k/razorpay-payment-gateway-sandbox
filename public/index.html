@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Razorpay Go Integration</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    background:#f4f4f4;
+}
+
+.container{
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    text-align:center;
+    box-shadow:0 0 10px rgba(0,0,0,0.2);
+}
+
+button{
+    padding:12px 20px;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+    background:#3399cc;
+    color:white;
+    font-size:16px;
+}
+
+button:hover{
+    opacity:0.9;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+    <h1>Razorpay + Go Integration</h1>
+
+    <p>
+        Click below to pay ₹500
+    </p>
+
+    <button id="payBtn">
+        Pay ₹500
+    </button>
+
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+
+document.getElementById("payBtn")
+.addEventListener("click",startPayment);
+
+
+async function startPayment(){
+
+try{
+
+console.log("Fetching config...");
+
+
+
+/*
+-----------------------------------
+STEP 1
+Fetch Razorpay Key
+-----------------------------------
+*/
+
+const configResponse=await fetch("/config");
+
+if(!configResponse.ok){
+
+throw new Error(
+"Cannot load config"
+);
+
+}
+
+const config=
+await configResponse.json();
+
+console.log(
+"Config:",
+config
+);
+
+
+if(!config.razorpay_key_id){
+
+throw new Error(
+"Razorpay Key missing"
+);
+
+}
+
+
+
+/*
+-----------------------------------
+STEP 2
+Create order
+-----------------------------------
+*/
+
+console.log(
+"Creating order..."
+);
+
+const orderResponse=
+await fetch(
+"/create-order",
+{
+method:"POST",
+
+headers:{
+"Content-Type":
+"application/json"
+},
+
+body:JSON.stringify({
+
+amount:50000,
+currency:"INR"
+
+})
+
+}
+);
+
+
+if(!orderResponse.ok){
+
+const error=
+await orderResponse.text();
+
+throw new Error(
+error
+);
+
+}
+
+
+const order=
+await orderResponse.json();
+
+console.log(
+"Order:",
+order
+);
+
+
+
+/*
+-----------------------------------
+STEP 3
+Open Razorpay Checkout
+-----------------------------------
+*/
+
+const options={
+
+key:
+config.razorpay_key_id,
+
+amount:
+order.amount,
+
+currency:
+order.currency,
+
+name:
+"Learning Project",
+
+description:
+"Test Transaction",
+
+order_id:
+order.id,
+
+prefill:{
+
+name:
+"Aman Kumar",
+
+email:
+"aman@example.com",
+
+contact:
+"9999999999"
+
+},
+
+theme:{
+color:"#3399cc"
+},
+
+
+
+handler:
+async function(response){
+
+console.log(
+"Payment success:",
+response
+);
+
+
+try{
+
+/*
+-----------------------------------
+STEP 4
+Verify Payment
+-----------------------------------
+*/
+
+const verifyResponse=
+await fetch(
+"/verify-payment",
+{
+
+method:"POST",
+
+headers:{
+"Content-Type":
+"application/json"
+},
+
+body:
+JSON.stringify({
+
+razorpay_order_id:
+response.razorpay_order_id,
+
+razorpay_payment_id:
+response.razorpay_payment_id,
+
+razorpay_signature:
+response.razorpay_signature
+
+})
+
+}
+
+);
+
+
+if(!verifyResponse.ok){
+
+const error=
+await verifyResponse.text();
+
+throw new Error(error);
+
+}
+
+const verifyResult=
+await verifyResponse.json();
+
+console.log(
+"Verification:",
+verifyResult
+);
+
+alert(
+"Payment Successful"
+);
+
+
+/*
+-----------------------------------
+STEP 5
+Check webhook events
+-----------------------------------
+*/
+
+setTimeout(async()=>{
+
+try{
+
+const events=
+await fetch(
+"/events"
+);
+
+const data=
+await events.json();
+
+console.log(
+"Webhook events:",
+data
+);
+
+}
+catch(err){
+
+console.log(
+"Cannot fetch events"
+);
+
+}
+
+},3000);
+
+
+}
+catch(err){
+
+console.error(
+err
+);
+
+alert(
+"Verification failed: "
++ err.message
+);
+
+}
+
+},
+
+modal:{
+
+ondismiss:function(){
+
+console.log(
+"Checkout closed"
+);
+
+}
+
+}
+
+};
+
+
+const rzp=
+new Razorpay(
+options
+);
+
+rzp.open();
+
+}
+catch(err){
+
+console.error(
+err
+);
+
+alert(
+err.message
+);
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
